@@ -1269,6 +1269,9 @@
     <string name="discover_updated_hours">Updated %1$d h ago</string>
     <string name="discover_updated_date">Updated %1$s</string>
     <string name="discover_refresh">Refresh</string>
+    <string name="discover_search_pinned">Search %1$d pinned sources</string>
+    <string name="discover_search_all">Search all sources</string>
+    <string name="discover_search_clear">Clear search</string>
     <string name="discover_empty_title">No recommendations yet</string>
     <string name="discover_empty_hint">Pull down to refresh</string>
     <string name="discover_offline_cached">Can\'t reach AniList. Showing saved picks.</string>

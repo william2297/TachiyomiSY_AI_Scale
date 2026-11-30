@@ -37,6 +37,7 @@ import eu.kanade.presentation.browse.discover.components.DiscoverGenreSheet
 import eu.kanade.presentation.browse.discover.components.DiscoverRisingCard
 import eu.kanade.presentation.browse.discover.components.DiscoverRisingCardSkeleton
 import eu.kanade.presentation.browse.discover.components.DiscoverRisingSeeAllCard
+import eu.kanade.presentation.browse.discover.components.DiscoverSearchField
 import eu.kanade.presentation.browse.discover.components.DiscoverSeedSheet
 import eu.kanade.presentation.browse.discover.components.DiscoverSeeAllCard
 import eu.kanade.presentation.browse.discover.components.MyGenresHeader
@@ -75,6 +76,8 @@ fun DiscoverScreen(
     onPickGenres: (Set<String>) -> Unit = {},
     seedTitles: List<String> = emptyList(),
     onPickSeed: (String?) -> Unit = {},
+    pinnedCount: Int = 0,
+    onSearch: ((String) -> Unit)? = null,
 ) {
     var genreSheetOpen by rememberGenreSheetOpen()
     var seedSheetOpen by rememberGenreSheetOpen()
@@ -99,6 +102,16 @@ fun DiscoverScreen(
                 bottom = contentPadding.calculateBottomPadding() + 16.dp,
             ),
         ) {
+            // Search a title across the pinned sources; scrolls away with the rows so cards keep the space
+            if (onSearch != null) {
+                item(key = "search") {
+                    DiscoverSearchField(
+                        pinnedCount = pinnedCount,
+                        onSearch = onSearch,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                    )
+                }
+            }
             when {
                 hasData -> {
                     item(key = "status") {

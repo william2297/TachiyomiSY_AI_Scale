@@ -183,6 +183,17 @@ class DiscoverViewModel(
         }
     }
 
+    /** How many sources the search field at the top covers (global search defaults to pinned only). */
+    fun pinnedSourceCount(): Int = context.appGraph.sourcePreferences.pinnedSources.get().size
+
+    /**
+     * Before opening global search from Discover: hide sources with no match or an error, so only the sources that
+     * have the title stand out. It is the same "Has results" chip the search screen shows, so it can be turned off.
+     */
+    fun prepareSearch() {
+        context.appGraph.sourcePreferences.globalSearchFilterState.set(true)
+    }
+
     /** "Not interested": the title leaves every row now and is skipped by later refreshes. */
     fun hide(entry: DiscoverEntry) {
         viewModelScope.launch {
