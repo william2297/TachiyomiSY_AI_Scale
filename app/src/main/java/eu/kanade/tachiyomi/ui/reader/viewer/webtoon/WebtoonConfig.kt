@@ -45,7 +45,9 @@ class WebtoonConfig(
 
     var zoomPropertyChangedListener: ((Boolean) -> Unit)? = null
 
-    var sidePadding = 0
+    // Read at once: the viewer lays out its first pages before the preference flow below delivers a value, and a
+    // reader rebuilt by a rotation showed them without padding
+    var sidePadding = readerPreferences.webtoonSidePadding.get()
         private set
 
     var doubleTapZoom = true

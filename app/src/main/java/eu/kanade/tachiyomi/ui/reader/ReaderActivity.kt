@@ -121,6 +121,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -150,6 +151,8 @@ class ReaderActivity : BaseActivity() {
     private val graph: AppGraph by lazy { metroGraph() }
 
     companion object {
+        private const val STATE_AUTO_SCROLL = "reader_auto_scroll"
+        private const val AUTO_SCROLL_RESUME_DELAY_MILLIS = 1_000L
         private const val VIRTUAL_TOUCH_AFTER_FINGER_MILLIS = 600L
         private const val VIRTUAL_TOUCH_MAX_MISSES = 2
         private const val VIRTUAL_TOUCH_SERVICE_WAIT_MILLIS = 1_000L
@@ -329,6 +332,17 @@ class ReaderActivity : BaseActivity() {
                 }
             }
             .launchIn(lifecycleScope)
+
+        // A rotation rebuilds the reader. Auto scroll (and the virtual touch that runs with it) carries on in the new
+        // one once its viewer is in place and the page being read is back.
+        if (savedInstanceState?.getBoolean(STATE_AUTO_SCROLL) == true) {
+            val oldViewer = viewModel.state.value.viewer
+            lifecycleScope.launch {
+                viewModel.state.first { it.viewer != null && it.viewer !== oldViewer && it.viewerChapters != null }
+                delay(AUTO_SCROLL_RESUME_DELAY_MILLIS)
+                if (!autoScrollActive) startAutoScroll()
+            }
+        }
 
         viewModel.state
             .map { it.menuVisible }
@@ -539,6 +553,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         persistCurrentPagerPage()
+        outState.putBoolean(STATE_AUTO_SCROLL, autoScrollActive && isChangingConfigurations)
         super.onSaveInstanceState(outState)
     }
 

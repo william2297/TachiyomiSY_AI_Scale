@@ -798,7 +798,6 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      * Used when an image configuration is changed.
      */
     private fun refreshAdapter() {
-        val position = layoutManager.findLastEndVisibleItemPosition()
         // A new side padding changes every page's height. The layout keeps the top of its anchor page in place, so
         // the spot being read slid away and the page number jumped. Keep the same spot of the same page in the middle
         // while the pages settle (they rebind and reload one by one), measured once before the first of a run of
@@ -807,10 +806,10 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         if (heldAnchor == null || now > heldAnchorUntil) heldAnchor = centerAnchor()
         heldAnchorUntil = now + HOLD_ANCHOR_MILLIS
         adapter.refresh()
-        adapter.notifyItemRangeChanged(
-            max(0, position - 3),
-            min(position + 3, adapter.itemCount - 1),
-        )
+        // Every page: only those on screen rebind now. A range around the last page whose bottom shows missed the
+        // page being read when it was taller than the screen (landscape), and the kept off screen pages came back
+        // with the old padding.
+        adapter.notifyItemRangeChanged(0, adapter.itemCount)
         if (heldAnchor != null && !holdingAnchor) {
             holdingAnchor = true
             recycler.viewTreeObserver.addOnGlobalLayoutListener(holdAnchorListener)
