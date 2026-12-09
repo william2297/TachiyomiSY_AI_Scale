@@ -8,11 +8,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewTreeObserver
 import android.view.animation.LinearInterpolator
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.view.children
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
@@ -800,14 +800,39 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
     private fun refreshAdapter() {
         val position = layoutManager.findLastEndVisibleItemPosition()
         // A new side padding changes every page's height. The layout keeps the top of its anchor page in place, so
-        // the spot being read slid away and the page number jumped. Keep the same spot of the same page in the middle.
-        val anchor = centerAnchor()
+        // the spot being read slid away and the page number jumped. Keep the same spot of the same page in the middle
+        // while the pages settle (they rebind and reload one by one), measured once before the first of a run of
+        // changes: a slider sends many, and measuring between them added up each one's drift.
+        val now = SystemClock.uptimeMillis()
+        if (heldAnchor == null || now > heldAnchorUntil) heldAnchor = centerAnchor()
+        heldAnchorUntil = now + HOLD_ANCHOR_MILLIS
         adapter.refresh()
         adapter.notifyItemRangeChanged(
             max(0, position - 3),
             min(position + 3, adapter.itemCount - 1),
         )
-        if (anchor != null) recycler.doOnNextLayout { restoreCenterAnchor(anchor) }
+        if (heldAnchor != null && !holdingAnchor) {
+            holdingAnchor = true
+            recycler.viewTreeObserver.addOnGlobalLayoutListener(holdAnchorListener)
+        }
+    }
+
+    private var heldAnchor: Pair<Int, Float>? = null
+    private var heldAnchorUntil = 0L
+    private var holdingAnchor = false
+    private val holdAnchorListener = object : ViewTreeObserver.OnGlobalLayoutListener {
+        override fun onGlobalLayout() {
+            val anchor = heldAnchor
+            // A finger on the strip means the reader wants to move: let go
+            val dragging = recycler.scrollState == RecyclerView.SCROLL_STATE_DRAGGING
+            if (anchor == null || dragging || SystemClock.uptimeMillis() > heldAnchorUntil) {
+                heldAnchor = null
+                holdingAnchor = false
+                recycler.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                return
+            }
+            restoreCenterAnchor(anchor)
+        }
     }
 
     /** The page under the middle of the screen and how far down that page the middle is (0..1). */
@@ -821,7 +846,13 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
 
     private fun restoreCenterAnchor(anchor: Pair<Int, Float>) {
         val (position, fraction) = anchor
-        val child = layoutManager.findViewByPosition(position) ?: return
+        val child = layoutManager.findViewByPosition(position)
+        if (child == null) {
+            // Pages that are still loading are short, so the page slid out of the screen: bring it back first,
+            // the next layout puts the spot in the middle
+            layoutManager.scrollToPositionWithOffset(position, recycler.height / 2)
+            return
+        }
         val top = (recycler.height / 2 - fraction * child.height).roundToInt()
         if (top != child.top) layoutManager.scrollToPositionWithOffset(position, top)
     }
@@ -829,6 +860,9 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
 
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 6
+
+// How long the reading spot is held in place after the last image property change
+private const val HOLD_ANCHOR_MILLIS = 2_000L
 
 private const val TAP_SCROLL_STEP_SECONDS = 1f / 120f
 private const val TAP_SCROLL_FINISH_PX = 3f
