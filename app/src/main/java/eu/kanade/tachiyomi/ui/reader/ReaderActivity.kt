@@ -95,6 +95,7 @@ import eu.kanade.tachiyomi.ui.reader.spatial.SpatialDepthSceneIO
 import eu.kanade.tachiyomi.ui.reader.spatial.SpatialSceneControlsView
 import eu.kanade.tachiyomi.ui.reader.spatial.SpatialSceneView
 import eu.kanade.tachiyomi.ui.reader.touch.VirtualTouch
+import eu.kanade.tachiyomi.ui.reader.touch.VirtualTouchScope
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
@@ -152,6 +153,7 @@ class ReaderActivity : BaseActivity() {
         private const val VIRTUAL_TOUCH_AFTER_FINGER_MILLIS = 600L
         private const val VIRTUAL_TOUCH_MAX_MISSES = 2
         private const val VIRTUAL_TOUCH_SERVICE_WAIT_MILLIS = 1_000L
+        private const val VIRTUAL_TOUCH_SWITCH_WAIT_MILLIS = 3_000L
         private var virtualTouchWarned = false
 
         // Away from the edges (back gesture) and from the corners, where floating windows sit
@@ -515,6 +517,18 @@ class ReaderActivity : BaseActivity() {
         super.onDestroy()
     }
 
+    /** The virtual touch service runs only while the reader is on screen (see [VirtualTouchScope]). */
+    override fun onStart() {
+        super.onStart()
+        if (readerPreferences.virtualTouch.get()) VirtualTouchScope.setEnabled(this, true)
+    }
+
+    override fun onStop() {
+        // A rotation stops and starts the reader again at once; keep the service connected through it
+        if (!isChangingConfigurations) VirtualTouchScope.setEnabled(this, false)
+        super.onStop()
+    }
+
     override fun onPause() {
         spatialSceneView?.stopMotion()
         (viewModel.state.value.viewer as? WebtoonViewer)?.pauseGlide()
@@ -772,8 +786,9 @@ class ReaderActivity : BaseActivity() {
     private fun startVirtualTouch() {
         virtualTouchJob?.cancel()
         virtualTouchJob = lifecycleScope.launch {
-            // Right after the app starts the system may still be connecting the service
-            delay(VIRTUAL_TOUCH_SERVICE_WAIT_MILLIS)
+            // Right after the app starts, or the reader switched the service on, the system may still be connecting it
+            val switched = VirtualTouchScope.canSwitch(this@ReaderActivity)
+            delay(if (switched) VIRTUAL_TOUCH_SWITCH_WAIT_MILLIS else VIRTUAL_TOUCH_SERVICE_WAIT_MILLIS)
             warnVirtualTouchOff()
             var missed = 0
             repeatOnLifecycle(Lifecycle.State.RESUMED) {

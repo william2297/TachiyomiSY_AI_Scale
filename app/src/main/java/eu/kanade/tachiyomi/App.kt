@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.ui.reader.touch.VirtualTouchScope
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -126,6 +127,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val process = getProcessName()
             if (packageName != process) WebView.setDataDirectorySuffix(process)
+        }
+        // The reader turns the virtual touch service off when it leaves; a process that died while reading could not
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || packageName == getProcessName()) {
+            VirtualTouchScope.setEnabled(this, false)
         }
 
         // The graph and the code after it read the default preferences straight away. Loading them takes a disk
