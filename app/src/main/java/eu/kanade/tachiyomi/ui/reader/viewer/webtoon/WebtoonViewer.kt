@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.view.children
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
@@ -798,11 +799,31 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      */
     private fun refreshAdapter() {
         val position = layoutManager.findLastEndVisibleItemPosition()
+        // A new side padding changes every page's height. The layout keeps the top of its anchor page in place, so
+        // the spot being read slid away and the page number jumped. Keep the same spot of the same page in the middle.
+        val anchor = centerAnchor()
         adapter.refresh()
         adapter.notifyItemRangeChanged(
             max(0, position - 3),
             min(position + 3, adapter.itemCount - 1),
         )
+        if (anchor != null) recycler.doOnNextLayout { restoreCenterAnchor(anchor) }
+    }
+
+    /** The page under the middle of the screen and how far down that page the middle is (0..1). */
+    private fun centerAnchor(): Pair<Int, Float>? {
+        val middle = recycler.height / 2
+        val child = recycler.children.firstOrNull { it.top <= middle && it.bottom > middle } ?: return null
+        val position = recycler.getChildAdapterPosition(child).takeIf { it != RecyclerView.NO_POSITION } ?: return null
+        if (child.height <= 0) return null
+        return position to (middle - child.top).toFloat() / child.height
+    }
+
+    private fun restoreCenterAnchor(anchor: Pair<Int, Float>) {
+        val (position, fraction) = anchor
+        val child = layoutManager.findViewByPosition(position) ?: return
+        val top = (recycler.height / 2 - fraction * child.height).roundToInt()
+        if (top != child.top) layoutManager.scrollToPositionWithOffset(position, top)
     }
 }
 
