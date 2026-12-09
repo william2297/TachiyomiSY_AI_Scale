@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +42,7 @@ import mihon.domain.manga.model.toDomainManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.source.local.isLocal
 
 /**
  * Serves the Discover picks that the daily worker stored, and starts a refresh when asked. It reads a small file
@@ -183,8 +185,23 @@ class DiscoverViewModel(
         }
     }
 
-    /** How many sources the search field at the top covers (global search defaults to pinned only). */
-    fun pinnedSourceCount(): Int = context.appGraph.sourcePreferences.pinnedSources.get().size
+    /**
+     * How many sources the search field at the top covers (global search defaults to pinned only): the pinned ones
+     * global search can use. A pin outlives its extension, so the stored set alone counted removed sources too.
+     */
+    val pinnedSourceCount: StateFlow<Int> = context.appGraph.let { graph ->
+        val prefs = graph.sourcePreferences
+        graph.sourceManager.sources
+            .map { sources ->
+                val pinned = prefs.pinnedSources.get()
+                val languages = prefs.enabledLanguages.get()
+                val disabled = prefs.disabledSources.get()
+                sources.count {
+                    "${it.id}" in pinned && (it.lang in languages || it.isLocal()) && "${it.id}" !in disabled
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, prefs.pinnedSources.get().size)
+    }
 
     /**
      * Before opening global search from Discover: hide sources with no match or an error, so only the sources that

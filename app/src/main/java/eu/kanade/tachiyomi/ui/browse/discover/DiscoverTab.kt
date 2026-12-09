@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.browse.discover
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
@@ -26,7 +25,7 @@ fun Screen.discoverTab(): TabContent {
     val seedTitles by viewModel.seedTitles.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
-    val pinnedCount = remember { viewModel.pinnedSourceCount() }
+    val pinnedCount by viewModel.pinnedSourceCount.collectAsStateWithLifecycle()
 
     return TabContent(
         // No toolbar action: refresh lives next to the "Updated" line and on pull-down, one control is enough
