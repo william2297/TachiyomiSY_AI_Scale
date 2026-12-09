@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
@@ -164,6 +165,7 @@ class ReaderActivity : BaseActivity() {
         private const val VIRTUAL_TOUCH_Y = 0.55f
 
         private const val UI_BUSY_COOLDOWN_MS = 1_000L
+        private const val LOG_TAG = "Reader"
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
@@ -644,11 +646,24 @@ class ReaderActivity : BaseActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         if (ev != null) {
             if (VirtualTouch.consume(ev)) return true
+            if (ev.actionMasked == MotionEvent.ACTION_UP && screenGoingOff()) {
+                // The hand pressing the power button brushes the screen. Lifted as the screen went off, that touch
+                // tapped the open menu: its title bar closed the reader for the manga screen, so waking up showed
+                // the manga, and its Resume opened the first unread chapter instead of the page being read.
+                android.util.Log.i(LOG_TAG, "touch cancelled: the screen is going off")
+                ev.action = MotionEvent.ACTION_CANCEL
+            }
             fingerDown = ev.actionMasked != MotionEvent.ACTION_UP && ev.actionMasked != MotionEvent.ACTION_CANCEL
             lastFingerMillis = android.os.SystemClock.uptimeMillis()
         }
         onUiInteracted()
         return super.dispatchTouchEvent(ev)
+    }
+
+    /** True once the device starts going to sleep, which comes before the reader pauses. */
+    private fun screenGoingOff(): Boolean {
+        return !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            getSystemService<PowerManager>()?.isInteractive == false
     }
 
     private fun onUiInteracted() {
@@ -1130,6 +1145,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun openMangaScreen() {
+        android.util.Log.i(LOG_TAG, "title bar tapped: the reader closes for the manga screen")
         viewModel.manga?.id?.let { id ->
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
