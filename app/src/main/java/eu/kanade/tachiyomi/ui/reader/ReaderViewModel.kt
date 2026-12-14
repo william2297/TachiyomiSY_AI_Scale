@@ -726,6 +726,21 @@ class ReaderViewModel(
     }
 
     /**
+     * Marks [readerChapter] read once the viewer showed the end of its last page while another of its pages stays
+     * current (see the webtoon viewer). The saved page stays where it is.
+     */
+    fun onChapterEndShown(readerChapter: ReaderChapter) {
+        if (incognitoMode || readerChapter.chapter.read) return
+        readerChapter.update { it.copy(read = true) }
+        // The write below carries this chapter's pending page too
+        if (pendingProgressChapter == readerChapter) {
+            pendingProgressSave?.cancel()
+            pendingProgressChapter = null
+        }
+        writeChapterProgress(readerChapter, onComplete = true)
+    }
+
+    /**
      * Writes the progress of the chapter whose page change hasn't been saved yet.
      */
     private fun saveChapterProgress() {

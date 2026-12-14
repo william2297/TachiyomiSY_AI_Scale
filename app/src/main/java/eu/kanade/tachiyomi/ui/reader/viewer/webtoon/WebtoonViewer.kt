@@ -340,6 +340,25 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                 is ChapterTransition -> onTransitionSelected(item)
             }
         }
+        markChapterEndShown()
+    }
+
+    /**
+     * The current page is the one filling most of the screen, so a last page shorter than the page above it (a
+     * credits strip) never became current, and chapters scrolled past stayed unread. A chapter is finished once its
+     * last page ends on screen while one of its own pages is current, not when peeking back from the next chapter.
+     */
+    private fun markChapterEndShown() {
+        val chapter = (currentPage as? ReaderPage)?.chapter ?: return
+        if (chapter.chapter.read) return
+        val lastIndex = chapter.pages?.lastIndex ?: return
+        val viewportBottom = recycler.height - recycler.paddingBottom
+        val endShown = recycler.children.any { child ->
+            if (child.bottom <= recycler.paddingTop || child.bottom > viewportBottom) return@any false
+            val page = adapter.items.getOrNull(recycler.getChildAdapterPosition(child)) as? ReaderPage
+            page != null && page.chapter == chapter && page.index == lastIndex
+        }
+        if (endShown) activity.viewModel.onChapterEndShown(chapter)
     }
 
     /**
